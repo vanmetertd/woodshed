@@ -16,13 +16,13 @@ function spell(m,f=0){ // choose the spelling that suits the key
   }
   return best;
 }
-const DUR={w:4,h:2,q:1,e:.5,s:.25};
+const DUR={w:4,h:2,q:1,e:.5,s:.25,x:.125};
 function parseBars(src,chords,f){
   let last=1,oct=4;
   const ch=chords.split('|');
   return src.split('|').map((b,i)=>{
     let t=0;const notes=b.trim().split(/\s+/).filter(Boolean).map(tok=>{
-      const m=/^([A-GR])([#bn]?)(\d?)([whqes]?)(\.?)(t?)(~?)$/.exec(tok); if(!m)throw Error('Bad note '+tok);
+      const m=/^([A-GR])([#bn]?)(\d?)([whqesx]?)(\.?)(t?)(~?)$/.exec(tok); if(!m)throw Error('Bad note '+tok);
       if(m[3])oct=+m[3]; if(m[4])last=DUR[m[4]]*(m[5]?1.5:1)*(m[6]?2/3:1);
       const n={d:last,t,trip:!!m[6],tie:!!m[7],p:null};
       if(m[1]!=='R'){const s=STEP.indexOf(m[1]);n.p={s,a:m[2]==='#'?1:m[2]==='b'?-1:m[2]==='n'?0:keyAlter(s,f),o:oct};}
@@ -151,14 +151,14 @@ function transposeSong(s,semi){
 function chordTones(sym){
   const m=/^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/.exec(sym);if(!m)return null;
   const pc=(l,a)=>(SEMI[STEP.indexOf(l)]+(a==='#'?1:a==='b'?-1:0)+12)%12;const q=m[3],r=pc(m[1],m[2]);
-  let iv=q==='5'?[0,7]:/^(dim|o|°)/.test(q)?[0,3,6]:/^(m7b5|ø)/.test(q)?[0,3,6]:/^(m(?!aj)|min|-)/.test(q)?[0,3,7]:/^(aug|\+)/.test(q)?[0,4,8]:/sus4?/.test(q)?[0,5,7]:/sus2/.test(q)?[0,2,7]:[0,4,7];
-  if(/maj7|M7/.test(q))iv.push(11);else if(/dim7|°7|o7/.test(q))iv.push(9);else if(/7|9|11|13|ø/.test(q))iv.push(10);else if(/6/.test(q))iv.push(9);
+  let iv=q==='5'?[0,7]:/^(dim|o|°)/.test(q)?[0,3,6]:/^(m\d*b5|ø)/.test(q)?[0,3,6]:/^\d+#5/.test(q)?[0,4,8]:/^\d+b5/.test(q)?[0,4,6]:/^(m(?!aj)|min|-)/.test(q)?[0,3,7]:/^(aug|\+)/.test(q)?[0,4,8]:/sus4?/.test(q)?[0,5,7]:/sus2/.test(q)?[0,2,7]:[0,4,7];
+  if(/maj[79]|M7/.test(q))iv.push(11);else if(/69/.test(q))iv.push(9);else if(/dim7|°7|o7/.test(q))iv.push(9);else if(/7|9|11|13|ø/.test(q))iv.push(10);else if(/6/.test(q))iv.push(9);
   return{r,b:m[4]?pc(m[4],m[5]):r,iv,min:iv.includes(3)};
 }
 function band(s){
   const out=[],add=(t,d,i,m,v)=>out.push({t,d,i,m,v});
   if(s.parts){s.parts.forEach(e=>add(e.t,e.d,e.i,e.m-ALTO,e.v||.5));return out.sort((a,b)=>a.t-b.t);}
-  const segs=[];s.bars.forEach(b=>b.chords.forEach((c,i)=>{const end=b.chords[i+1]?b.chords[i+1].t:b.len;const x=chordTones(c.sym);if(x)segs.push({t:b.t+c.t,d:end-c.t,bar:b.i,bt:c.t,...x,c:(x.r-ALTO+24)%12,bc:(x.b-ALTO+24)%12});}));
+  const segs=[];let held=null;s.bars.forEach(b=>(s.hold&&!b.chords.length?[{t:0,sym:'-'}]:b.chords).forEach((c,i)=>{const end=b.chords[i+1]?b.chords[i+1].t:b.len;const x=chordTones(c.sym)||(s.hold&&held);if(x&&s.hold)held=x;if(x)segs.push({t:b.t+c.t,d:end-c.t,bar:b.i,bt:c.t,...x,c:(x.r-ALTO+24)%12,bc:(x.b-ALTO+24)%12});}));
   let prev=[57,60,64];
   const voice=(g,rootless)=>{const pcs=g.iv.filter((_,i)=>!(rootless&&i===0&&g.iv.length>3)).map(x=>(g.c+x)%12);
     let best=null,bs=1e9;for(let lo=52;lo<64;lo++){const v=[];let m=lo;const left=new Set(pcs);while(left.size&&m<lo+14){if(left.has(m%12)){v.push(m);left.delete(m%12);}m++;}
@@ -175,15 +175,18 @@ function band(s){
     case'hymn3':ch(g.t,1,.34,[v[0]]);if(g.d>1)ch(g.t+1,1,.36,v.slice(1));if(g.d>2)ch(g.t+2,1,.32,v.slice(1));add(g.t,g.d,'bass',B,.6);v.forEach(m=>add(g.t,g.d,'strings',m,.18));break;
     case'waltz':add(g.t,.9,'bass',k%2?fifth:B,.65);for(let t=1;t<g.d-.01;t++)ch(g.t+t,.6,.34);break;
     case'folk':{const st=s.num===2?.5:1;for(let t=0,i=0;t<g.d-.01;t+=st,i++){if(i%2===0)add(g.t+t,st*.9,'bass',i%4?fifth:B,.7);else{ch(g.t+t,st*.6,.38);add(g.t+t,.3,'brush',38,.3);}}add(g.t,.3,'kick',36,.35);break;}
-    case'rag':for(let t=0,i=0;t<g.d-.01;t++,i++){if(i%2===0){add(g.t+t,.8,'piano',B,.5);add(g.t+t,.8,'piano',B+12,.42);add(g.t+t,.7,'bass',B,.35);}else ch(g.t+t,.5,.4);}break;
+    case'rag':case'ragband':for(let t=0,i=0;t<g.d-.01;t++,i++){if(i%2===0){add(g.t+t,.8,'piano',B,.5);add(g.t+t,.8,'piano',B+12,.42);add(g.t+t,.7,'bass',B,.35);}else ch(g.t+t,.5,.4);}break;
     case'ballad':{add(g.t,Math.min(2,g.d),'bass',B,.62);if(g.d>2)add(g.t+2,2,'bass',fifth,.5);const ar=[...v,v[0]+12],pt=[0,1,2,3,2,1,3,2];
       for(let t=0,i=0;t<g.d-.01;t+=.5,i++)add(g.t+t,1.2,'piano',ar[pt[i%8]%ar.length],i%4?.26:.36);v.forEach(m=>add(g.t,g.d,'strings',m,.17));
       for(let t=0;t<g.d-.01;t++){add(g.t+t,.3,(g.bt+t)%2?'brush':'ride',(g.bt+t)%2?38:51,(g.bt+t)%2?.2:.09);}break;}
     case'canon':{add(g.t,g.d,'bass',B,.6);v.forEach(m=>add(g.t,g.d,'strings',m,.26));if(g.bar>3){const ar=[...v,v[0]+12];for(let t=0,i=0;t<g.d-.01;t+=.5,i++)add(g.t+t,.9,'piano',ar[i%ar.length],.24);}break;}
     case'arp':{const r=B+12;[r,r+7,r+12].forEach((m,i)=>add(g.t+i*.25,.8,'piano',m,.3-i*.03));break;}
-    case'swing':{const third=B+(g.min?3:4),beats=Math.round(g.d);const walk=[B,third,fifth,nb+(nb>fifth?-1:1)];if(beats===2)walk[1]=nb+(nb>B?-1:1);
-      for(let t=0;t<beats;t++){add(g.t+t,.95,'bass',walk[t%4],.72);add(g.t+t,.5,'ride',51,t%2?.26:.2);if(t%2){add(g.t+t+.5,.4,'ride',51,.14);add(g.t+t,.2,'foot',44,.3);}add(g.t+t,.2,'kick',36,.12);}
+    case'swing':{const third=B+(g.min?3:4),beats=Math.ceil(g.d-.01);const walk=[B,third,fifth,nb+(nb>fifth?-1:1)];if(beats===2)walk[1]=nb+(nb>B?-1:1);
+      for(let t=0;t<beats;t++){add(g.t+t,.95,'bass',walk[t%4],.72);const o=(g.bt+t)%2;add(g.t+t,.5,'ride',51,o?.26:.2);if(o){add(g.t+t+.5,.4,'ride',51,.14);add(g.t+t,.2,'foot',44,.3);}add(g.t+t,.2,'kick',36,.12);}
       const comp=[[0,1.5],[.5,2],[1.5,3],[0,2.5],[1,2.5],[1.5]][(g.bar*5+k)%6];comp.filter(t=>t<g.d).forEach((t,i)=>ch(g.t+t,i?.35:.8,.3));if(g.bar%4===3)add(g.t+g.d-.5,.2,'snare',38,.12);break;}
+    case'jwaltz':add(g.t,1.9,'bass',B,.68);if(g.d>2)add(g.t+2,.9,'bass',n?nb+(nb>B?-1:1):fifth,.5);[[1.5,.35],[2.5,.3]].slice(g.bar%2).concat(g.bar%2?[[0,1.2]]:[]).forEach(([t,d])=>t<g.d&&ch(g.t+t,d,.3));
+      for(let t=0;t<g.d-.01;t++){add(g.t+t,.5,'ride',51,t?.17:.23);if(t===1){add(g.t+t,.2,'foot',44,.3);add(g.t+t+.5,.4,'ride',51,.12);}}break;
+    case'latin':[[0,B],[1.5,fifth],[2,fifth],[3.5,nb]].forEach(([t,m])=>t<g.d&&add(g.t+t,t%1?.45:1.3,'bass',m,.68));[0,1.5,2.5].forEach(t=>t<g.d&&ch(g.t+t,.4,.32));[0,1.5,3].forEach(t=>t<g.d&&add(g.t+t,.2,'rim',37,.3));for(let t=0;t<g.d-.01;t+=.5)add(g.t+t,.2,'hat',42,t%1?.12:.2);break;
     }});
   return out.sort((a,b)=>a.t-b.t);
 }
@@ -253,3 +256,7 @@ function songFromXML(x,pi,already){ // already: the part is an alto part, even i
     if(o){s.bars.forEach(b=>b.notes.forEach(n=>{if(n.p)n.p={...n.p,o:n.p.o+o/12};}));finalize(s);}}
   s.warn=s.ev.some(e=>e.midi<58||e.midi>90);return s;
 }
+
+/* Jazz library: kept as compact text and turned into a score only when opened */
+const JZ=()=>JAZZ.map((j,i)=>({id:'jz-'+j[0].toLowerCase().replace(/[^a-z0-9]+/g,'-'),i,title:j[0],by:j[1]+', '+j[2],level:j[3],jazz:true,fam:!!j[11]}));
+function jazzSong(m){const j=JAZZ[m.i];return mk(m.id,m.title,m.by,m.level,j[4],j[5],j[6],j[7],j[8],'',j[9],j[10],{swing:j[8]==='swing'||j[8]==='jwaltz'||j[8]==='ballad',hold:true,jazz:true});}

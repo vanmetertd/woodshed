@@ -1,8 +1,8 @@
 /* ---------- App ---------- */
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const KEY='woodshed.v1';
-let S={days:{},len:25,best:{},focus:'grace',mine:[],bpm:{},opt:{mel:true,band:true,click:false,count:true,names:false,fing:true,ramp:false,size:12,vb:.8,vm:.5},a4:440};
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o)S={...S,...o,opt:{...S.opt,...o.opt}};}catch(e){}
+let S={days:{},len:25,best:{},focus:'grace',mine:[],bpm:{},opt:{mel:true,band:true,click:false,count:true,names:false,mix:{sax:true,voice:false,piano:true,bass:true,drums:true,strings:true},fing:true,ramp:false,size:12,vb:.8,vm:.5},a4:440};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o)S={...S,...o,opt:{...S.opt,...o.opt,mix:{...S.opt.mix,...(o.opt&&o.opt.mix)}}};}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){if(!save.w){save.w=1;UI.toast('This browser isn’t saving data. Save a backup before you close the page.');}}};
 const dkey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>S.days[dkey()]||(S.days[dkey()]={sec:0,done:[]});
@@ -41,7 +41,7 @@ const P={song:null,base:null,playing:false,wait:false,listen:false,pos:0,bpm:80,
     const w=$('score').clientWidth-28;if(w<100)return;const r=engrave(s,w,Math.min(S.opt.size,w/46>S.opt.size?S.opt.size:Math.max(6.6,w/46)),{names:S.opt.names,chords:!s.kind});$('score').innerHTML=r.html;this.lay=r;
     this.anch=[];s.bars.forEach(b=>b.notes.forEach(n=>{const p=r.pos[n.i];this.anch.push({t:warp(n.T,s.swing),x:p.x,l:p.line});}));
     this.svgs=[...$('score').querySelectorAll('.line')];this.ng={};$('score').querySelectorAll('.n').forEach(g=>this.ng[g.dataset.i]=g);this.lastL=-1;this.lastN=null;
-    for(const i in this.marks)this.paint(+i,this.marks[i]);this.showLoop();this.cursor(this.pos,true);this.ui();},
+    for(const i in this.marks)this.paint(+i,this.marks[i]);this.showLoop();this.cursor(this.pos,true);this.ui();this.mixer();},
   ui(){$('play').textContent=this.playing?'Stop':'Play';$('bpm').textContent=Math.round(this.bpm);press($('loop'),this.loop);press($('wait'),this.wait);press($('listen'),this.listen);$('listen').disabled=this.wait;},
   paint(i,c){this.mel[i].e.ids.forEach(id=>{const g=this.ng[id];if(g){g.classList.remove('ok','miss');if(c)g.classList.add(c);}});},
   clearMarks(a=0,b=1e9){for(const i in this.marks){const t=this.mel[i].t;if(t>=a-.01&&t<b-.01){this.paint(+i,null);delete this.marks[i];}}this.st={};},
@@ -49,7 +49,7 @@ const P={song:null,base:null,playing:false,wait:false,listen:false,pos:0,bpm:80,
   range(){const B=this.song.bars;return this.loop?[B[this.loop.a].t,B[this.loop.b].t+B[this.loop.b].len]:[0,this.song.total];},
   async play(){if(this.playing)return this.stop();if(this.busy)return;this.busy=true;$('res').hidden=true;
     try{if((this.wait||this.listen)&&!await micOn())return;try{await Snd.init();}catch(e){UI.toast('The instrument sounds didn’t load. Reload the page and try again.');return;}if(Metro.on)Metro.toggle();awake();
-    Snd.bus.band.gain.value=S.opt.vb;Snd.bus.sax.gain.value=S.opt.vm;
+    this.levels(0);
     const[a,b]=this.range();if(this.loop||this.pos>=b-.05)this.pos=a;this.clearMarks(this.pos);this.wrong=0;this.playing=true;this.runs=0;this.ui();
     if(this.wait){this.wi=this.mel.findIndex(e=>e.t>=this.pos-.01);if(this.wi<0)this.wi=0;this.arm=true;this.hits=0;this.bad=0;this.peak=0;this.slip={};this.cursor(this.mel[this.wi].t);}
     else{const st=this.pos,sp=60/this.bpm,L=this.song.barLen,b0=this.song.bars[0].len,pk=st===0&&b0<L-.01?L-b0:0;let c=S.opt.count?L+pk:0;if(c&&L<2&&c<3)c+=L;
@@ -60,7 +60,7 @@ const P={song:null,base:null,playing:false,wait:false,listen:false,pos:0,bpm:80,
       if(this.count){for(let t=this.start-this.song.barLen*4;t<nb-1e-6;t+=this.unit)if(t>=this.hb-1e-6)Snd.click(this.ht+(t-this.hb)*sp,1);}
       else{let l=0,h=this.q.length;while(l<h){const m=(l+h)>>1;this.q[m].t<this.hb-1e-6?l=m+1:h=m;}
         for(;l<this.q.length&&this.q[l].t<nb-1e-6;l++){const e=this.q[l],T=this.ht+(e.t-this.hb)*sp,d=Math.min(e.d,lim-e.t)*sp;
-          if(e.k==='mel'){if(S.opt.mel)Snd.play('sax',e.m,T,Math.max(.06,d*.94-.03),.5,'sax');}else if(e.k==='acc'){if(S.opt.band)Snd.play(e.i,e.m,T,d,e.v);}else if(S.opt.click)Snd.click(T,e.l);}}
+          if(e.k==='mel'){const L=Math.max(.06,d*.94-.03);if(S.opt.mix.sax)Snd.play('sax',e.m,T,L,.5,'sax');if(S.opt.mix.voice)Snd.play('voice',e.m,T,Math.max(.1,d*.98),.55,'voice');}else if(e.k==='acc'){if(S.opt.mix[DRUM.has(e.i)?'drums':e.i==='sax'?'strings':e.i])Snd.play(e.i,e.m,T,d,e.v);}else if(S.opt.click)Snd.click(T,e.l);}}
       this.ht+=(nb-this.hb)*sp;this.hb=nb;
       if(nb>=lim-1e-6){if(this.count)this.count=false;else if(this.loop){this.hb=a;this.wrapAt=this.ht;this.runs++;if(S.opt.ramp){this.bpm=Math.min(260,this.bpm+3);this.ui();}}else this.end=this.ht;}}
     if(this.end&&now>this.end+.25)this.finish();},
@@ -89,6 +89,8 @@ const P={song:null,base:null,playing:false,wait:false,listen:false,pos:0,bpm:80,
     let c=0,n=0;for(const k in this.st||{}){c+=this.st[k].c;n+=this.st[k].h;}const worst=Object.entries(bars).sort((a,b)=>b[1]-a[1])[0],o=this.song.bars[0].len<this.song.barLen?0:1,cents=n?Math.round(c/n):null,el=$('res');
     el.innerHTML=`<h2>${ok} of ${ks.length} notes ${this.wait?'right first time':'on pitch'}</h2><p>${this.wait||cents===null?'':Math.abs(cents)<6?'You were in tune overall. ':`You sat about ${Math.abs(cents)} cents ${cents>0?'sharp. Relax the jaw or pull the mouthpiece out a little. ':'flat. Give it more air, or push the mouthpiece in a little. '}`}${worst?`Bar ${+worst[0]+o} gave you the most trouble.`:'No trouble spots.'}</p><div class="row">${worst?'<button class="btn go" id="lw">Loop that spot slower</button>':''}<button class="btn" id="rc">Close</button></div>`;el.hidden=false;
     $('rc').onclick=()=>el.hidden=true;if(worst)$('lw').onclick=()=>{const b=+worst[0];this.loop={a:Math.max(0,b-1),b:Math.min(this.song.bars.length-1,b+1)};this.bpm=Math.max(30,Math.round(this.bpm*.75));this.clearMarks();this.pos=this.range()[0];el.hidden=true;this.showLoop();this.cursor(this.pos,true);this.ui();};},
+  levels(q=.03){const o=S.opt,t=Snd.ctx.currentTime,f=(k,v)=>q?Snd.bus[k].gain.setTargetAtTime(v,t,q):(Snd.bus[k].gain.cancelScheduledValues(t),Snd.bus[k].gain.setValueAtTime(v,t));f('band',o.vb);f('sax',o.mix.sax?o.vm:0);f('voice',o.mix.voice?o.vm*1.5:0);for(const k of['piano','bass','drums','strings'])f(k,o.mix[k]?1:0);},
+  mixer(){const has=new Set(this.acc.map(e=>DRUM.has(e.i)?'drums':e.i==='sax'?'strings':e.i));$('mix').innerHTML=[['sax','Alto sax'],['voice','Voice'],['piano','Piano'],['bass','Bass'],['drums','Drums'],['strings','Strings']].filter(([k])=>k==='sax'||k==='voice'||has.has(k)).map(([k,l])=>`<button class="btn" data-k="${k}" aria-pressed="${!!S.opt.mix[k]}">${l}</button>`).join('');},
   tempo(d){this.bpm=clamp(Math.round(this.bpm)+d,30,260);if(!this.base.kind){S.bpm[this.base.id]=this.bpm;save();}this.ui();}
 };
 $('play').onclick=()=>P.play();$('rew').onclick=()=>{const w=P.playing;P.stop();$('res').hidden=true;P.pos=P.range()[0];P.cursor(P.pos,true);if(w)P.play();};
@@ -102,11 +104,11 @@ $('score').onclick=e=>{const n=e.target.closest('.n'),x=e.target.closest('.line'
   P.stop();$('res').hidden=true;const all=P.song.bars.flatMap(b=>b.notes),q=n?all.find(k=>k.i===+n.dataset.i):P.song.bars[bi].notes[0];P.pos=warp(q.T,P.song.swing);P.cursor(P.pos);if(w)P.play();};
 const Rec={r:null,async toggle(){if(this.r){this.r.stop();return;}if(!window.MediaRecorder)return UI.toast('This browser can’t record audio.');if(!await micOn())return;const ch=[],r=this.r=new MediaRecorder(Mic.stream);r.ondataavailable=e=>ch.push(e.data);r.onstop=()=>{this.r=null;this.b=new Blob(ch,{type:r.mimeType});if(this.u)URL.revokeObjectURL(this.u);this.u=URL.createObjectURL(this.b);if(!P.playing&&!Tuner.live)Mic.stop();P.opts();UI.toast('Take saved. Play it back from Options.');};r.start();P.opts();UI.toast('Recording. Press Play when you’re ready.');}};
 P.opts=function(){const o=S.opt,t=(k,l)=>`<button class="btn" data-t="${k}" aria-pressed="${o[k]}">${l}</button>`,sh=this.shift;
-  $('more').innerHTML=`<div class="row">${t('mel','Sax guide')}${t('band','Band')}${t('click','Click')}${t('count','Count-in')}</div><div class="row">${t('names','Note names')}${t('fing','Fingerings')}${t('ramp','Speed up each loop')}</div>
-  <div><label class="v">Band<input type="range" id="vb" min="0" max="1.2" step=".05" value="${o.vb}"></label><label class="v">Sax guide<input type="range" id="vm" min="0" max="1" step=".05" value="${o.vm}"></label></div>
+  $('more').innerHTML=`<div class="row">${t('click','Click')}${t('count','Count-in')}</div><div class="row">${t('names','Note names')}${t('fing','Fingerings')}${t('ramp','Speed up each loop')}</div>
+  <div><label class="v">Band<input type="range" id="vb" min="0" max="1.2" step=".05" value="${o.vb}"></label><label class="v">Tune<input type="range" id="vm" min="0" max="1" step=".05" value="${o.vm}"></label></div>
   <div class="row"><span>Key</span><span class="step"><button data-s="-1" aria-label="Transpose down">−</button><b>${sh>0?'+'+sh:sh}</b><button data-s="1" aria-label="Transpose up">+</button></span><span>Size</span><span class="step"><button data-z="-1" aria-label="Smaller notes">−</button><b>${o.size}</b><button data-z="1" aria-label="Bigger notes">+</button></span></div>
   <div class="row"><button class="btn" id="rec" aria-pressed="${!!Rec.r}">${Rec.r?'Stop recording':'Record a take'}</button>${Rec.b?'<button class="btn" id="rp">Play last take</button><button class="btn" id="rs">Save take</button>':''}${this.base.mine?'<button class="btn" id="del">Remove this score</button>':''}</div>`;
-  $('vb').oninput=e=>{o.vb=+e.target.value;if(Snd.bus)Snd.bus.band.gain.value=o.vb;save();};$('vm').oninput=e=>{o.vm=+e.target.value;if(Snd.bus)Snd.bus.sax.gain.value=o.vm;save();};$('rec').onclick=()=>Rec.toggle();
+  $('vb').oninput=e=>{o.vb=+e.target.value;if(Snd.bus)P.levels(.03);save();};$('vm').oninput=e=>{o.vm=+e.target.value;if(Snd.bus)P.levels(.03);save();};$('rec').onclick=()=>Rec.toggle();
   if($('rp'))$('rp').onclick=()=>{const a=$('take');if(!a.paused){a.pause();return;}a.src=Rec.u;a.play();};if($('rs'))$('rs').onclick=()=>saveFile('sax-take-'+dkey()+(/mp4/.test(Rec.b.type)?'.mp4':'.webm'),Rec.b);
   if($('del'))$('del').onclick=()=>{const d=UI.dialog(`<h2>Remove ${esc(this.base.title)}?</h2><p>You can import the file again later.</p><div class="row"><button class="btn go" id="dy">Remove</button><form method="dialog"><button class="btn">Keep it</button></form></div>`);$('dy').onclick=()=>{S.mine=S.mine.filter(m=>m.id!==this.base.id);save();d.close();UI.show('songs');};};};
 $('mbtn').onclick=()=>{const m=$('more');m.hidden=!m.hidden;$('mbtn').setAttribute('aria-expanded',!m.hidden);if(!m.hidden)P.opts();};
@@ -115,10 +117,14 @@ $('more').onclick=e=>{const b=e.target.closest('button');if(!b)return;const{t,s,
   if(z){S.opt.size=clamp(S.opt.size+ +z,7,16);save();P.draw();P.opts();}};
 
 /* ---------- Library ---------- */
-const ALL=SONGS();const strip=s=>({id:s.id,mine:true,title:s.title,by:s.by,level:4,key:s.key,num:s.num,den:s.den,bpm:s.bpm,style:s.style,about:'',parts:s.parts,bars:s.bars.map(b=>({len:b.len,chords:b.chords.map(c=>({t:c.t,sym:c.sym})),notes:b.notes.map(n=>({d:n.d,t:n.t,trip:n.trip,tie:n.tie,p:n.p}))}))});
-const getSong=id=>{const m=S.mine.find(s=>s.id===id);return m?finalize(JSON.parse(JSON.stringify(m))):ALL.find(s=>s.id===id)||ALL[2];};
-const Lib={draw(){const g=[['Start here',s=>s.level===1],['Getting stronger',s=>s.level===2],['A stretch',s=>s.level===3]];const item=s=>`<button class="song" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><em>${S.focus===s.id?'Your focus':''}</em><small>${esc(s.by)}</small>${s.about?`<small>${esc(s.about)}</small>`:''}</button>`;
-  $('lib').innerHTML=(S.mine.length?`<div><h2>Your scores</h2><div class="list">${S.mine.map(item).join('')}</div></div>`:'')+g.map(([h,f])=>`<div><h2>${h}</h2><div class="list">${ALL.filter(f).map(item).join('')}</div></div>`).join('');}};
+$('mix').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;S.opt.mix[k]=!S.opt.mix[k];press(b,S.opt.mix[k]);save();if(Snd.bus)P.levels();};
+const ALL=SONGS(),JL=JZ();const strip=s=>({id:s.id,mine:true,title:s.title,by:s.by,level:4,key:s.key,num:s.num,den:s.den,bpm:s.bpm,style:s.style,about:'',parts:s.parts,bars:s.bars.map(b=>({len:b.len,chords:b.chords.map(c=>({t:c.t,sym:c.sym})),notes:b.notes.map(n=>({d:n.d,t:n.t,trip:n.trip,tie:n.tie,p:n.p}))}))});
+const getSong=id=>{const m=S.mine.find(s=>s.id===id);if(m)return finalize(JSON.parse(JSON.stringify(m)));const z=JL.find(s=>s.id===id);return z?jazzSong(z):ALL.find(s=>s.id===id)||ALL[2];};
+const Lib={draw(){const q=$('find').value.trim().toLowerCase().replace(/[’']/g,''),lv=+$('lvl').value,ok=s=>(!lv||s.level===lv||(s.mine&&!lv))&&(!q||(s.title+' '+s.by).toLowerCase().replace(/[’']/g,'').includes(q));
+  const item=s=>`<button class="song" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><em>${S.focus===s.id?'Your focus':['','Easier','Medium','Harder'][s.level]||''}</em><small>${esc(s.by)}</small>${s.about?`<small>${esc(s.about)}</small>`:''}</button>`;
+  const sec=(h,l)=>{l=l.filter(ok);return l.length?`<div><h2>${h}</h2><div class="list">${l.map(item).join('')}</div></div>`:'';};
+  $('lib').innerHTML=(sec('Your scores',S.mine)+sec('Famous jazz standards',JL.filter(s=>s.fam))+sec('Classics, folk and originals',ALL)+sec('More early jazz and popular songs',JL.filter(s=>!s.fam)))||'<p>No songs match. Try part of the title, or a composer such as Gershwin.</p>';}};
+$('find').oninput=()=>Lib.draw();$('lvl').onchange=()=>Lib.draw();
 $('lib').onclick=e=>{const b=e.target.closest('.song');if(b)P.open(getSong(b.dataset.id));};
 $('import').onclick=()=>pick('.musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/xml,text/xml,application/octet-stream',async f=>{try{
   const x=parseXML(await readScoreFile(f));let g=x.parts.findIndex(p=>/alto|sax/i.test(p.name));if(g<0)g=0;
@@ -208,8 +214,8 @@ const Today={draw(){const pl=plan(),d=today(),h=new Date();$('planline').textCon
 $('lens').onclick=e=>{const b=e.target.closest('button');if(b){S.len=+b.dataset.n;save();Today.draw();}};$('plan').onclick=e=>{const b=e.target.closest('button');if(b){Sess.pl=plan();Sess.go(+b.dataset.i);}};
 $('ptitle').parentElement.insertAdjacentHTML('afterend','<button class="btn" id="focus"></button>');$('focus').onclick=()=>{S.focus=P.base.id;save();fo();UI.toast('This is now the song in your daily session.');};const fo=()=>{const b=$('focus');b.hidden=!!P.base.kind;press(b,S.focus===P.base.id);b.textContent='Daily song';};const _d0=P.draw;P.draw=function(){_d0.call(this);if(this.base)fo();if(!$('more').hidden)this.opts();};
 $('backup').onclick=()=>{save();saveFile('woodshed-backup-'+dkey()+'.json',new Blob([JSON.stringify(S)],{type:'application/json'}));};
-$('restore').onclick=()=>pick('.json,application/json',async f=>{try{const o=JSON.parse(await f.text());if(!o||typeof o.days!=='object'||!Array.isArray(o.mine))throw 0;S={...S,...o,opt:{...S.opt,...o.opt}};save();Today.draw();UI.toast('Backup restored.');}catch(e){UI.toast('That isn’t a Woodshed backup file.');}});
-$('about').onclick=()=>UI.dialog('<h2>Credits</h2><p>The tunes are in the public domain in the United States, in simple alto arrangements made for this app. Slow Ferry and Low Light Blues are original.</p><p>Instrument sounds come from the TimGM6mb SoundFont by Tim Brechbill, under the GNU General Public License, version 2. If you share this page publicly, share it under that license too and keep this note.</p><p>Woodshed is independent and has no connection with Tomplay.</p><form method="dialog"><button class="btn go">Close</button></form>');
+$('restore').onclick=()=>pick('.json,application/json',async f=>{try{const o=JSON.parse(await f.text());if(!o||typeof o.days!=='object'||!Array.isArray(o.mine))throw 0;S={...S,...o,opt:{...S.opt,...o.opt,mix:{...S.opt.mix,...(o.opt&&o.opt.mix)}}};save();Today.draw();UI.toast('Backup restored.');}catch(e){UI.toast('That isn’t a Woodshed backup file.');}});
+$('about').onclick=()=>UI.dialog('<h2>Credits</h2><p>The tunes were published in the United States by 1930 or are traditional, so they are in the public domain there. Rules differ in other countries. Slow Ferry and Low Light Blues are original.</p><p>The jazz lead sheets are converted from OpenBook by Mark Veltzer and contributors, under the MIT license. They are community transcriptions, so expect the odd wrong note.</p><p>Instrument sounds come from the TimGM6mb SoundFont by Tim Brechbill, under the GNU General Public License, version 2. If you share this page publicly, share it under that license too and keep this note.</p><p>Woodshed is independent and has no connection with Tomplay.</p><form method="dialog"><button class="btn go">Close</button></form>');
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(UI.v==='player')P.draw();if(UI.v==='scales')Sc.draw();if(UI.v==='tuner')Tuner.size();},180);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();P.stop();if(Metro.on)Metro.toggle();}else if(Sess.run)awake();});addEventListener('pagehide',save);
 addEventListener('keydown',e=>{if(UI.v==='player'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){if(e.key===' '){e.preventDefault();P.play();}}});

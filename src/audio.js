@@ -1,21 +1,23 @@
 /* ---------- Sound ---------- */
+const DRUM=new Set(['kick','snare','brush','rim','hat','foot','ride','crash','openhat']);
 const Snd={ctx:null,ready:null,a4:440,
   init(){ // call from a tap
     if(!this.ctx){const C=window.AudioContext||window.webkitAudioContext;this.ctx=new C({latencyHint:'interactive'});const c=this.ctx;
       this.out=c.createDynamicsCompressor();this.out.threshold.value=-14;this.out.ratio.value=3;this.out.connect(c.destination);
       const len=c.sampleRate*1.7,ir=c.createBuffer(2,len,c.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);let lp=0;for(let i=0;i<len;i++){const k=.35+.5*i/len;lp=lp*k+(Math.random()*2-1)*(1-k);d[i]=lp*Math.pow(1-i/len,3.2);}}
       this.rev=c.createConvolver();this.rev.buffer=ir;const rg=c.createGain();rg.gain.value=.55;this.rev.connect(rg).connect(this.out);
-      this.bus={};for(const[k,v,r]of[['band',.8,.28],['sax',.6,.32],['click',.7,0],['drone',.5,.15]]){const g=c.createGain();g.gain.value=v;g.connect(this.out);if(r){const s=c.createGain();s.gain.value=r;g.connect(s).connect(this.rev);}this.bus[k]=g;}
+      this.bus={};for(const[k,v,r]of[['band',.8,0],['sax',.6,.32],['voice',.7,.4],['click',.7,0],['drone',.5,.15]]){const g=c.createGain();g.gain.value=v;g.connect(this.out);if(r){const s=c.createGain();s.gain.value=r;g.connect(s).connect(this.rev);}this.bus[k]=g;}
+      for(const[k,r]of[['piano',.25],['bass',.05],['drums',.18],['strings',.4]]){const g=c.createGain(),s=c.createGain();s.gain.value=r;g.connect(this.bus.band);g.connect(s).connect(this.rev);this.bus[k]=g;}
       this.ready=this.load();}
     if(this.ctx.state!=='running')this.ctx.resume();this.session();return this.ready;},
   session(){try{if(navigator.audioSession)navigator.audioSession.type=Mic.on?'play-and-record':'playback';}catch(e){}},
   async load(){const b=atob(SAMPLES),u=new Uint8Array(b.length);for(let i=0;i<u.length;i++)u[i]=b.charCodeAt(i);
     this.buf=await new Promise((ok,no)=>{const p=this.ctx.decodeAudioData(u.buffer,ok,no);if(p&&p.catch)p.catch(no);});
     const d=this.buf.getChannelData(0);let i=0;while(i<d.length&&Math.abs(d[i])<.25)i++;this.off=i/this.buf.sampleRate-0.001;}, // a click marks where samples begin; encoders pad differently
-  play(inst,m,t,dur,v,bus='band'){const S=SMAP[inst];if(!this.buf||!S)return;let b=S[0];for(const s of S)if(Math.abs(s[0]-m)<Math.abs(b[0]-m))b=s;
+  play(inst,m,t,dur,v,bus=DRUM.has(inst)?'drums':this.bus[inst]&&inst!=='sax'?inst:'piano'){const S=SMAP[inst];if(!this.buf||!S)return;let b=S[0];for(const s of S)if(Math.abs(s[0]-m)<Math.abs(b[0]-m))b=s;
     const c=this.ctx,n=c.createBufferSource(),g=c.createGain();n.buffer=this.buf;const drum=S.length===1,r=drum?1:Math.pow(2,(m-b[0])/12)*this.a4/440;n.playbackRate.value=r;
-    const max=b[2]/r-.02,rel={piano:.22,bass:.09,strings:.45,sax:.09}[inst]||.05,hold=drum?max:Math.min(dur,max-rel);t=Math.max(t,c.currentTime);
-    g.gain.setValueAtTime(inst==='strings'?0:v,t);if(inst==='strings')g.gain.linearRampToValueAtTime(v,t+Math.min(.18,hold*.4));
+    const max=b[2]/r-.02,rel={piano:.22,bass:.09,strings:.45,sax:.09,voice:.16}[inst]||.05,hold=drum?max:Math.min(dur,max-rel);t=Math.max(t,c.currentTime);const soft=inst==='strings'||inst==='voice';
+    g.gain.setValueAtTime(soft?0:v,t);if(soft)g.gain.linearRampToValueAtTime(v,t+Math.min(inst==='voice'?.05:.18,hold*.4));
     g.gain.setValueAtTime(v,t+hold);if(!drum)g.gain.linearRampToValueAtTime(0,t+hold+rel);
     n.connect(g).connect(this.bus[bus]);n.start(t,this.off+b[1],b[2]);n.stop(t+(drum?max:hold+rel+.02));this.live.add(n);n.onended=()=>this.live.delete(n);},
   live:new Set(),hush(){this.live.forEach(n=>{try{n.stop();}catch(e){}});this.live.clear();},

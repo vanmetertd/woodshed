@@ -23,7 +23,7 @@ function engrave(s,widthPx,sp,opt={}){
   s.bars.forEach(b=>{const acc={};let x=1.45;const grp=s.den===8?1.5:1;
     b.lay=b.notes.map(n=>{const q=shape(n);let a=null;if(n.p){const d=dia(n.p),cur=d in acc?acc[d]:keyAlter(n.p.s,s.key);if(cur!==n.p.a&&!(n.contAcc)){a=n.p.a;acc[d]=n.p.a;}}
       const w=(q.b>=4?6:q.b>=2?4.3:q.b>=1?3:q.b>=.5?2.15:1.75)*(q.dots?1.2:1)+(opt.names?.25:0);if(a!==null)x+=.95;const o={n,...q,a,x,g:Math.floor(n.t/grp+1e-6+(b.i===0&&b.len<s.barLen?((s.barLen-b.len)%grp)/grp:0))};x+=w;return o;});
-    b.w=Math.max(x,5);});
+    b.w=Math.max(x,5,opt.chords===false?0:b.chords.reduce((q,c)=>q+c.sym.length*.98+.9,.6));});
   let cur=null;s.bars.forEach((b,i)=>{const first=!lines.length;if(!cur||cur.w+b.w>W-.6){cur={bars:[],w:head+(first?timeW:0),h:head+(first?timeW:0)};lines.push(cur);}cur.bars.push(b);cur.w+=b.w;});
   const pos={};let svgs='';
   lines.forEach((ln,li)=>{
@@ -37,12 +37,12 @@ function engrave(s,widthPx,sp,opt={}){
     g+=`<path d="${CLEF}" transform="translate(1.75 3)"/>`;
     for(let i=0;i<ks;i++)g+=`<path d="${GL[sg]}" transform="translate(${f2(3.75+i*.95)} ${(38-(KEYS[sg][i]+0))/2})"/>`;
     if(li===0){const x=head+.75;g+=`<g class="ts"><text x="${x}" y="1.93">${s.num}</text><text x="${x}" y="3.93">${s.den}</text></g>`;}
-    let X=ln.h;
+    let X=ln.h,chE=0;
     ln.bars.forEach((b,bi)=>{
       const w=b.w*k,L=b.lay;bg+=`<rect class="bar" data-b="${b.i}" x="${f2(X)}" y="${f2(-top+.1)}" width="${f2(w)}" height="${f2(H-.2)}"/>`;
       if(bi===0||1)g+=`<text class="bn" x="${f2(X+(bi?.15:.1))}" y="-.55">${bi===0&&b.i>0?b.i+(s.bars[0].len<s.barLen?0:1):''}</text>`;
       L.forEach(o=>{o.X=X+o.x*k;if(L.length===1&&!o.n.p)o.X=X+w/2-.6;pos[o.n.i]={x:o.X,line:li};});
-      if(hasCh)b.chords.forEach(c=>{let i=L.findIndex(o=>o.n.t>=c.t-.01),x=i>=0&&Math.abs(L[i].n.t-c.t)<.01?L[i].X-.6:X+(1.45+(b.w-1.5)*c.t/b.len)*k-.6;if(c.t===0)x=Math.min(x,X+.9*k);g+=`<text class="ch" x="${f2(x)}" y="${f2(mn-.55)}">${c.sym.replace(/#/g,'♯').replace(/b(?!5)/g,'♭').replace('b5','♭5').replace(/[<&]/g,'')}</text>`;});
+      if(hasCh)b.chords.forEach(c=>{let i=L.findIndex(o=>o.n.t>=c.t-.01),x=i>=0&&Math.abs(L[i].n.t-c.t)<.01?L[i].X-.6:X+(1.45+(b.w-1.5)*c.t/b.len)*k-.6;if(c.t===0)x=Math.min(x,X+.9*k);if(c.sym==='-')return;x=Math.max(x,chE);chE=x+c.sym.length*.98+.5;g+=`<text class="ch" x="${f2(x)}" y="${f2(mn-.55)}">${(c.sym==='-'?'':c.sym).replace(/#/g,'♯').replace(/b(?!5)/g,'♭').replace('b5','♭5').replace(/[<&]/g,'')}</text>`;});
       // beams
       const gr=[];let c=null;L.forEach(o=>{if(o.n.p&&o.b<1){if(c&&c.g===o.g)c.l.push(o);else gr.push(c={g:o.g,l:[o]});}else c=null;});
       const beamed=new Set();let bm='';
