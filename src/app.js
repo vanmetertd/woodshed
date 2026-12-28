@@ -16,6 +16,7 @@ const UI={
     document.querySelectorAll('nav button').forEach(b=>b.dataset.v===(v==='player'?P.from:v)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);
     if(v==='today')Today.draw();if(v==='songs')Lib.draw();if(v==='player')P.draw();if(v==='scales')Sc.draw();if(v==='tuner')Tuner.size();},
   mic(){$('tgo').textContent=Tuner.live&&Mic.on?'Stop listening':'Start listening';},
+  noSound(e){this.dialog(`<h2>Sound didn’t start</h2>${e&&e.message==='audio'?'<p>Your device is holding the sound back. Close this and tap Play once more.</p><p>If it still won’t start, end any call or voice chat, close other apps that are playing audio, and open this page in Safari.</p>':'<p>The instrument sounds didn’t load. Reload the page and try again.</p>'}<p class="dim" style="font-size:14px">Details: ${esc(e&&(e.state||e.message)||'unknown')}</p><form method="dialog"><button class="btn go">OK</button></form>`);},
   micFail(e){this.dialog(`<h2>The microphone isn’t available</h2><p>${e&&e.message==='insecure'||!isSecureContext?'Browsers only allow the microphone on a secure address. Open the app from an https:// link, such as GitHub Pages.':e&&e.name==='NotFoundError'?'No microphone was found on this device.':'Permission was refused, or this window doesn’t allow it. Open the app in Safari, tap the page settings button beside the address, and set Microphone to Allow. Then reload.'}</p><p class="dim">Songs, scales, the metronome and fingerings all work without it.</p><form method="dialog"><button class="btn go">OK</button></form>`);}
 };
 async function micOn(){try{await Mic.start();return true;}catch(e){UI.micFail(e);return false;}}
@@ -59,14 +60,16 @@ const P={song:null,base:null,playing:false,wait:false,listen:false,pos:0,bpm:80,
   showLoop(){document.querySelectorAll('#score .bar').forEach(r=>r.classList.toggle('lp',!!this.loop&&+r.dataset.b>=this.loop.a&&+r.dataset.b<=this.loop.b));},
   range(){const B=this.song.bars;return this.loop?[B[this.loop.a].t,B[this.loop.b].t+B[this.loop.b].len]:[0,this.song.total];},
   async play(){if(this.playing)return this.stop();if(this.busy)return;this.busy=true;$('res').hidden=true;
-    try{if((this.wait||this.listen)&&!await micOn())return;try{await Snd.init();}catch(e){UI.toast('The instrument sounds didn’t load. Reload the page and try again.');return;}if(Metro.on)Metro.toggle();awake();
+    try{if((this.wait||this.listen)&&!await micOn())return;try{await Snd.init();}catch(e){UI.noSound(e);return;}if(Metro.on)Metro.toggle();awake();
     this.levels(0);
     const[a,b]=this.range();if(this.loop||this.pos>=b-.05)this.pos=a;this.clearMarks(this.pos);this.wrong=0;this.whole=!this.loop&&this.pos<this.song.total*.15;this.full=false;this.playing=true;this.runs=0;this.ui();
     if(this.wait){this.wi=this.mel.findIndex(e=>e.t>=this.pos-.01);if(this.wi<0)this.wi=0;this.arm=true;this.hits=0;this.bad=0;this.peak=0;this.slip={};this.cursor(this.mel[this.wi].t);}
     else{const st=this.pos,sp=60/this.bpm,L=this.song.barLen,b0=this.song.bars[0].len,pk=st===0&&b0<L-.01?L-b0:0;let c=S.opt.count?L+pk:0;if(c&&L<2&&c<3)c+=L;
-      this.count=c>0;this.start=st;this.hb=st-c;this.ht=Snd.ctx.currentTime+.12;this.cn=0;this.segs=[];this.end=null;this.timer=setInterval(()=>this.tick(),30);this.tick();}
+      this.count=c>0;this.start=st;this.hb=st-c;this.ht=Snd.ctx.currentTime+.12;this.cn=0;this.segs=[];this.end=null;this.seen=-1;const go=()=>{try{this.tick();}catch(e){this.halt('Playback hit a problem ('+e.message+'). Tap Play to try again.');}};this.timer=setInterval(go,30);go();if(!this.playing)return;}
     if(this.wait||this.listen)Mic.users.add(this.hear);this.frame();}finally{this.busy=false;}},
-  tick(){const now=Snd.ctx.currentTime,sp=60/this.bpm;if(this.ht<now-.3)this.ht=now+.05;
+  halt(msg){this.full=this.whole=false;this.stop();Snd.stale=true;UI.toast(msg);},
+  tick(){const now=Snd.ctx.currentTime,sp=60/this.bpm,wall=performance.now();if(now!==this.seen){this.seen=now;this.seenAt=wall;}else if(wall-this.seenAt>1200)return this.halt('Something interrupted the sound. Tap Play to start again.');
+    if(this.ht<now-.3)this.ht=now+.05;
     while(this.ht<now+.2&&!this.end){const[a,b]=this.range(),lim=this.count?this.start:b,nb=Math.min(this.hb+.08/sp,lim);this.segs.push({t:this.ht,b:this.hb,sp,c:this.count});if(this.segs.length>60)this.segs.splice(0,30);
       if(this.count){for(let t=this.start-this.song.barLen*4;t<nb-1e-6;t+=this.unit)if(t>=this.hb-1e-6)Snd.click(this.ht+(t-this.hb)*sp,1);}
       else{let l=0,h=this.q.length;while(l<h){const m=(l+h)>>1;this.q[m].t<this.hb-1e-6?l=m+1:h=m;}
@@ -204,12 +207,12 @@ const Tuner={live:false,hist:[],cur:null,log:[],
   dn:null,dk(){$('dkeys').innerHTML=SHARPN.map((n,i)=>`<button class="btn" data-n="${i}" aria-pressed="${this.dn===i}">${n}</button>`).join('');$('a4').textContent=`A = ${S.a4}`;},
   drone(){Snd.a4=S.a4;Snd.setDrone(this.dn===null?null:48+((this.dn-ALTO+12)%12),$('dfifth').getAttribute('aria-pressed')==='true');}};
 $('gauge').innerHTML=[...Array(21)].map((_,i)=>{const x=20+i*28,z=i===10;return`<line class="${z?'z':''}" x1="${x}" x2="${x}" y1="${z?14:i%5?30:24}" y2="46"/>`;}).join('')+'<path id="needle" d="M296 6h8a2 2 0 0 1 2 2v42a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>';
-$('tgo').onclick=()=>Tuner.toggle();$('dkeys').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const n=+b.dataset.n;Tuner.dn=Tuner.dn===n?null:n;Tuner.dk();Snd.init();Tuner.drone();};
+$('tgo').onclick=()=>Tuner.toggle();$('dkeys').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const n=+b.dataset.n;const want=Tuner.dn===n?null:n;try{await Snd.init();}catch(e){UI.noSound(e);return;}Tuner.dn=want;Tuner.dk();Tuner.drone();};
 $('dfifth').onclick=e=>{press(e.target,e.target.getAttribute('aria-pressed')!=='true');if(Snd.ctx)Tuner.drone();};for(const[i,d]of[['adn',-1],['aup',1]])$(i).onclick=()=>{S.a4=clamp(S.a4+d,430,450);Snd.a4=S.a4;save();Tuner.dk();if(Tuner.dn!==null&&Snd.ctx)Tuner.drone();};Snd.a4=S.a4;
 
 /* ---------- Metronome ---------- */
 const Metro={on:false,bpm:80,beats:4,sub:1,gap:0,
-  async toggle(){if(this.on){this.on=false;clearInterval(this.t);Snd.hush();this.draw();return;}if(P.playing)P.stop();Snd.init();this.on=true;awake();this.n=0;this.nt=Snd.ctx.currentTime+.08;this.vis=[];this.t=setInterval(()=>this.tick(),25);this.draw();this.frame();},
+  async toggle(){if(this.on){this.on=false;clearInterval(this.t);Snd.hush();this.draw();return;}if(P.playing)P.stop();try{await Snd.init();}catch(e){UI.noSound(e);return;}if(this.on)return;this.on=true;awake();this.n=0;this.nt=Snd.ctx.currentTime+.08;this.vis=[];this.t=setInterval(()=>this.tick(),25);this.draw();this.frame();},
   tick(){const c=Snd.ctx;if(this.nt<c.currentTime-.3)this.nt=c.currentTime+.05;const sw=this.sub==='sw',s=sw?2:this.sub;while(this.nt<c.currentTime+.15){const k=this.n%s,beat=Math.floor(this.n/s),bar=Math.floor(beat/this.beats),b=beat%this.beats,q=this.gap&&bar%(this.gap+2)>=2;if(!q)Snd.click(this.nt,k?0:b?1:2);if(!k)this.vis.push({t:this.nt,b,q});this.nt+=60/this.bpm*(sw?(k?1/3:2/3):1/s);this.n++;}},
   frame(){if(!this.on)return;const now=Snd.ctx.currentTime-(Snd.ctx.outputLatency||0);while(this.vis.length&&this.vis[0].t<=now){const v=this.vis.shift();[...$('mbeats').children].forEach((e,i)=>{e.classList.toggle('hit',i===v.b&&!v.q);});}requestAnimationFrame(()=>this.frame());},
   set(b){this.bpm=clamp(Math.round(b),30,240);$('mbpm').textContent=this.bpm;$('mr').value=this.bpm;const k=Math.round((this.bpm-30)/210*60);$('dial').innerHTML=[...Array(61)].map((_,i)=>{const a=(-225+i*4.500)*Math.PI/180,q=v=>v.toFixed(1);return`<line class="${i<=k?'on':''}" x1="${q(100+82*Math.cos(a))}" y1="${q(100+82*Math.sin(a))}" x2="${q(100+95*Math.cos(a))}" y2="${q(100+95*Math.sin(a))}"/>`;}).join('');},
@@ -223,7 +226,7 @@ const Fg={m:67,alt:false,draw(){const a=ALT[this.m],k=this.alt&&a?a[0].split(' '
   const e=[1,3,6,8,10].includes(this.m%12)?{1:'D♭',3:'D♯',6:'G♭',8:'A♭',10:'A♯'}[this.m%12]:null;$('fdesc').textContent=`Sounds as concert ${midiName(this.m-ALTO)}.${e?` Also written ${e}.`:''} ${this.alt&&a?a[1]+'.':k.length?'Press: '+k.map(x=>KEYNAME[x]).join(', ')+'.':'Nothing pressed. Balance the horn on your thumbs.'}`;
   $('falt').hidden=!a;$('falt').textContent=this.alt?'Show standard':'Show alternate';const s=finalize({key:0,num:4,den:4,bars:[{len:4,chords:[],notes:[{d:4,t:0,p}]}]});$('fstaff').innerHTML=engrave(s,260,11,{chords:false}).html;
   $('frow').innerHTML=Object.keys(FING).map(m=>{const q=spell(+m,[6,8,1].includes(m%12)?3:-1);return`<button class="btn" data-m="${m}" aria-pressed="${+m===this.m}">${nameOf(q)}${q.o}</button>`;}).join('');}};
-$('frow').onclick=e=>{const b=e.target.closest('button');if(b){Fg.m=+b.dataset.m;Fg.alt=false;Fg.draw();}};$('falt').onclick=()=>{Fg.alt=!Fg.alt;Fg.draw();};$('fplay').onclick=async()=>{await Snd.init();Snd.play('sax',Fg.m-ALTO,Snd.ctx.currentTime+.03,1.4,.6,'sax');};Fg.draw();
+$('frow').onclick=e=>{const b=e.target.closest('button');if(b){Fg.m=+b.dataset.m;Fg.alt=false;Fg.draw();}};$('falt').onclick=()=>{Fg.alt=!Fg.alt;Fg.draw();};$('fplay').onclick=async()=>{try{await Snd.init();}catch(e){UI.noSound(e);return;}Snd.play('sax',Fg.m-ALTO,Snd.ctx.currentTime+.03,1.4,.6,'sax');};Fg.draw();
 
 /* ---------- Daily session ---------- */
 const KEYDAY=[['G','major'],['D','major'],['F','major'],['C','major'],['E','minpent'],['A','major'],['B♭','major'],['D','dorian'],['G','blues'],['A','natmin'],['E♭','major'],['E','natmin'],['D','mixo'],['C','chrom']];
@@ -262,7 +265,9 @@ $('restore').onclick=()=>pick('.json,application/json',async f=>{try{const o=JSO
 $('look').onclick=e=>{const b=e.target.closest('button');if(b){S.look=b.dataset.k;look();save();Today.draw();}};
 $('about').onclick=()=>UI.dialog('<h2>Credits</h2><p>The tunes were published in the United States by 1930 or are traditional, so they are in the public domain there. Rules differ in other countries. Slow Ferry and Low Light Blues are original.</p><p>Most of the lead sheets are converted from OpenBook by Mark Veltzer and contributors, under the MIT license. They are community transcriptions, so expect the odd wrong note.</p><p>Instrument sounds come from the TimGM6mb SoundFont by Tim Brechbill, under the GNU General Public License, version 2. If you share this page publicly, share it under that license too and keep this note.</p><p>Woodshed is independent and has no connection with Tomplay.</p><form method="dialog"><button class="btn go">Close</button></form>');
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(UI.v==='player')P.draw();if(UI.v==='scales')Sc.draw();if(UI.v==='tuner')Tuner.size();},180);});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();P.stop();if(Metro.on)Metro.toggle();}else if(Sess.run)awake();});addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();P.stop();if(Metro.on)Metro.toggle();if(!Rec.r)Snd.stale=true;}else if(Sess.run)awake();});addEventListener('pagehide',save);
 addEventListener('keydown',e=>{if(UI.v==='player'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){if(e.key===' '){e.preventDefault();P.play();}}});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 UI.show('today');
+// get the instruments ready before the first tap
+setTimeout(()=>Snd.load().catch(()=>{}),400);

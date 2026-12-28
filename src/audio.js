@@ -1,18 +1,29 @@
 /* ---------- Sound ---------- */
 const DRUM=new Set(['kick','snare','brush','rim','hat','foot','ride','crash','openhat']);
 const Snd={ctx:null,ready:null,a4:440,
-  init(){ // call from a tap
-    if(!this.ctx){const C=window.AudioContext||window.webkitAudioContext;this.ctx=new C({latencyHint:'interactive'});const c=this.ctx;
+  /* iPhone and iPad only start sound from inside a tap, and can leave a context that looks alive but whose clock never moves.
+     So: samples are decoded ahead of time, a fresh context is made during the tap when the last one is suspect,
+     and nothing plays until the clock is seen moving. */
+  init(){ // call from a tap, before any await
+    if(this.ctx&&(this.stale||this.ctx.state==='closed')&&!Mic.on)this.drop();
+    if(!this.ctx)this.build();this.kick();return this.start();},
+  build(){this.session();const C=window.AudioContext||window.webkitAudioContext;const c=this.ctx=new C({latencyHint:'interactive'});this.stale=false;
       this.out=c.createDynamicsCompressor();this.out.threshold.value=-14;this.out.ratio.value=3;this.out.connect(c.destination);
       const len=c.sampleRate*1.7,ir=c.createBuffer(2,len,c.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);let lp=0;for(let i=0;i<len;i++){const k=.35+.5*i/len;lp=lp*k+(Math.random()*2-1)*(1-k);d[i]=lp*Math.pow(1-i/len,3.2);}}
       this.rev=c.createConvolver();this.rev.buffer=ir;const rg=c.createGain();rg.gain.value=.55;this.rev.connect(rg).connect(this.out);
       this.bus={};for(const[k,v,r]of[['band',.8,0],['sax',.6,.32],['voice',.7,.4],['click',.7,0],['drone',.5,.15]]){const g=c.createGain();g.gain.value=v;g.connect(this.out);if(r){const s=c.createGain();s.gain.value=r;g.connect(s).connect(this.rev);}this.bus[k]=g;}
-      for(const[k,r]of[['piano',.25],['bass',.05],['drums',.18],['strings',.4]]){const g=c.createGain(),s=c.createGain();s.gain.value=r;g.connect(this.bus.band);g.connect(s).connect(this.rev);this.bus[k]=g;}
-      this.ready=this.load();}
-    if(this.ctx.state!=='running')this.ctx.resume();this.session();return this.ready;},
-  session(){try{if(navigator.audioSession)navigator.audioSession.type=Mic.on?'play-and-record':'playback';}catch(e){}},
-  async load(){const b=atob(SAMPLES),u=new Uint8Array(b.length);for(let i=0;i<u.length;i++)u[i]=b.charCodeAt(i);
-    this.buf=await new Promise((ok,no)=>{const p=this.ctx.decodeAudioData(u.buffer,ok,no);if(p&&p.catch)p.catch(no);});
+      for(const[k,r]of[['piano',.25],['bass',.05],['drums',.18],['strings',.4]]){const g=c.createGain(),s=c.createGain();s.gain.value=r;g.connect(this.bus.band);g.connect(s).connect(this.rev);this.bus[k]=g;}},
+  drop(){const c=this.ctx;this.ctx=null;this.live.clear();if(this.drone){this.drone=null;Tuner.dn=null;}try{c.close().catch(()=>{});}catch(e){}},
+  kick(){const c=this.ctx;try{const p=c.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}try{const n=c.createBufferSource();n.buffer=c.createBuffer(1,1,22050);n.connect(c.destination);n.start(0);}catch(e){}},
+  async moving(ms){const c=this.ctx,t=c.currentTime,e=performance.now()+ms;while(performance.now()<e){await new Promise(r=>setTimeout(r,30));if(c!==this.ctx)return false;if(c.state==='running'&&c.currentTime>t)return true;}return false;},
+  async start(){await this.load();if(await this.moving(700))return;
+    if(Mic.on)this.kick();else{this.drop();this.build();this.kick();}
+    if(await this.moving(1000))return;this.stale=true;const e=Error('audio');e.state=this.ctx.state;throw e;},
+  session(){try{const a=navigator.audioSession,t=Mic.on||Mic.wait?'play-and-record':'playback';if(a&&a.type!==t)a.type=t;}catch(e){}},
+  load(){return this.ready||(this.ready=this.decode().catch(e=>{this.ready=null;throw e;}));},
+  async decode(){const b=atob(SAMPLES),u=new Uint8Array(b.length);for(let i=0;i<u.length;i++)u[i]=b.charCodeAt(i);
+    const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,c=new O(1,1,44100);
+    this.buf=await new Promise((ok,no)=>{const p=c.decodeAudioData(u.buffer,ok,no);if(p&&p.catch)p.catch(no);});
     const d=this.buf.getChannelData(0);let i=0;while(i<d.length&&Math.abs(d[i])<.25)i++;this.off=i/this.buf.sampleRate-0.001;}, // a click marks where samples begin; encoders pad differently
   play(inst,m,t,dur,v,bus=DRUM.has(inst)?'drums':this.bus[inst]&&inst!=='sax'?inst:'piano'){const S=SMAP[inst];if(!this.buf||!S)return;let b=S[0];for(const s of S)if(Math.abs(s[0]-m)<Math.abs(b[0]-m))b=s;
     const c=this.ctx,n=c.createBufferSource(),g=c.createGain();n.buffer=this.buf;const drum=S.length===1,r=drum?1:Math.pow(2,(m-b[0])/12)*this.a4/440;n.playbackRate.value=r;
@@ -28,12 +39,12 @@ const Snd={ctx:null,ready:null,a4:440,
 };
 /* ---------- Microphone and pitch ---------- */
 const Mic={on:false,users:new Set(),
-  async start(){if(this.on)return;await Snd.init();if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Error('insecure');
-    try{if(navigator.audioSession)navigator.audioSession.type='play-and-record';}catch(e){}
+  async start(){if(this.on)return;this.wait=true;try{await Snd.init().catch(()=>{});await this.open();}finally{this.wait=false;}},
+  async open(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Error('insecure');
     this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     const c=Snd.ctx;if(c.state!=='running')await c.resume();this.src=c.createMediaStreamSource(this.stream);this.an=c.createAnalyser();this.an.fftSize=4096;this.src.connect(this.an);this.b=new Float32Array(4096);this.on=true;Snd.session();
     this.timer=setInterval(()=>this.tick(),28);UI.mic();},
-  stop(){if(!this.on)return;clearInterval(this.timer);this.src.disconnect();this.stream.getTracks().forEach(t=>t.stop());this.on=false;Snd.session();UI.mic();},
+  stop(){if(!this.on)return;clearInterval(this.timer);this.src.disconnect();this.stream.getTracks().forEach(t=>t.stop());this.on=false;Snd.session();Snd.stale=true;UI.mic();},
   tick(){this.an.getFloatTimeDomainData(this.b);const r=detect(this.b,Snd.ctx.sampleRate);r.now=Snd.ctx.currentTime;this.users.forEach(f=>f(r));}};
 const _d=new Float32Array(700);
 function detect(b,sr){ // YIN with cumulative mean normalisation, tuned to the alto's range
