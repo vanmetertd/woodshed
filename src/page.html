@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Woodshed alto sax practice</title>
+<meta name="claude:search" content="Woodshed is an alto saxophone practice app for iPad: a guided daily session with streaks, sheet music with a backing band, looping and a wait mode that listens, a tuner with written and concert pitch, a long-tone trainer, drones, a metronome, scales and a fingering chart. Deep blue with brass and mother-of-pearl key buttons.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Woodshed"><meta name="theme-color" content="#17357f">
+<style>
+:root{color-scheme:light dark;--case:light-dark(#17357f,#0c1c4a);--case2:light-dark(#21469f,#15296a);--bg:light-dark(#fff,#0f1a38);--ink:light-dark(#0d1738,#eef2ff);--dim:light-dark(#4c587d,#a9b5da);--line:light-dark(#d3daec,#2c3b6b);--soft:light-dark(#eef2fb,#182649);--brass:#e3a72c;--brassink:light-dark(#8a5a00,#f0c25f);--ok:light-dark(#0b7d61,#4fd0ab);--no:light-dark(#bb2464,#ff86b4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Avenir Next",Avenir,"Nunito Sans","Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Futura,"Avenir Next","Jost","Century Gothic",sans-serif;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:23px}h3{font-size:18px}p{margin:0}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.btn{min-height:46px;padding:0 18px;border-radius:23px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;white-space:nowrap}
+.btn[aria-pressed=true]{background:var(--case2);border-color:var(--case2);color:#fff}.btn.go{background:var(--brass);border-color:var(--brass);color:#1b1400}.btn:disabled{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.dim{color:var(--dim)}[hidden]{display:none!important}
+select{min-height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px}input[type=range]{accent-color:var(--brass);width:100%;height:30px}
+.step{display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:23px;height:46px;background:var(--bg)}.step button{width:44px;height:100%;border:0;background:none;font-size:22px}.step b{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+</style></head><body>
+<style>
+#app{display:grid;grid-template-columns:104px minmax(0,1fr);min-height:100dvh}
+nav{background:var(--case);position:sticky;top:0;height:100dvh;padding:calc(14px + env(safe-area-inset-top)) 0 14px;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;z-index:5}
+nav::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;background:linear-gradient(90deg,#a8740f,#f3cf77,#a8740f)}
+nav button{position:relative;border:0;background:none;color:#fff;font-size:14px;font-weight:600;display:grid;justify-items:center;gap:3px;padding:0;width:92px}
+nav i{width:58px;height:58px;border-radius:50%;border:4px solid var(--brass);display:grid;place-items:center;color:#17357f;background:radial-gradient(circle at 34% 28%,#fff 0 18%,#eaf0f6 42%,#d9dcec 66%,#eef0e6 100%);transition:transform .12s}
+nav button[aria-current=page] i{transform:scale(.88);background:var(--brass);color:#1b1400;border-color:#fff}nav span{background:var(--case);padding:0 5px;border-radius:4px}nav svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+main{padding-bottom:30px}.view{display:none}.view.on{display:block}
+.band{background:var(--case);color:#fff;padding:calc(28px + env(safe-area-inset-top)) clamp(18px,4vw,48px) 28px}.band p{color:#d5def8;max-width:62ch}.pad{padding:26px clamp(18px,4vw,48px);display:grid;gap:26px;max-width:1240px}
+@media(max-width:640px){#app{display:block}nav{position:fixed;inset:auto 0 0;top:auto;height:auto;flex-direction:row;padding:6px 2px calc(6px + env(safe-area-inset-bottom))}nav::before{left:0;right:0;width:auto;margin:0;top:23px;bottom:auto;height:4px;background:linear-gradient(#a8740f,#f3cf77,#a8740f)}nav button{width:auto;flex:1;font-size:13px}nav i{width:38px;height:38px;border-width:3px}nav svg{width:19px;height:19px}main{padding-bottom:98px}}
+</style>
+<div id="app"><nav aria-label="Main"></nav><main>
+
+<section class="view" id="v-today">
+<style>
+#v-today .band{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:end}.streak{text-align:right}.streak b{font:700 64px/1 Futura,"Avenir Next",sans-serif;color:var(--brass);display:block}
+.stack{list-style:none;margin:0;padding:0;position:relative}.stack::before{content:"";position:absolute;left:35px;top:20px;bottom:20px;width:6px;background:linear-gradient(90deg,#a8740f,#f3cf77,#a8740f)}
+.stack li button{width:100%;display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:16px;align-items:center;text-align:left;border:0;background:none;padding:9px 0}
+.pearl{justify-self:center;border-radius:50%;border:4px solid var(--brass);display:grid;place-items:center;font-weight:700;color:#17357f;background:radial-gradient(circle at 34% 28%,#fff 0 18%,#eaf0f6 42%,#d9dcec 66%,#eef0e6 100%);position:relative;font-variant-numeric:tabular-nums}
+.done .pearl{background:var(--ok);color:var(--bg)}.stack li.cur{background:var(--soft);border-radius:14px}.stack small{color:var(--dim);font-size:15px;display:block}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;max-width:420px}.cal div{aspect-ratio:1;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:14px;color:var(--dim)}.cal .hit{background:var(--brass);color:#1b1400;font-weight:700}.cal .some{box-shadow:inset 0 0 0 3px var(--brass)}.cal .now{outline:2px solid var(--ink);outline-offset:2px}.cal .fut{opacity:.35}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:44px}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="band"><div><h1 id="hello">Today’s practice</h1><p id="planline" style="margin:10px 0 18px"></p><div class="row"><button class="btn go" id="start">Start session</button><div class="row" id="lens" role="group" aria-label="Session length"></div></div></div><div class="streak"><b id="streak">0</b><span id="streaklab">day streak</span></div></div>
+<div class="pad two"><div><ol class="stack" id="plan"></ol></div><div style="display:grid;gap:26px;align-content:start"><div><h2 style="margin-bottom:12px">Last five weeks</h2><div class="cal" id="cal"></div><p class="dim" style="margin-top:12px" id="week"></p></div>
+<div><h2 style="margin-bottom:8px">Your steadiest long tones</h2><p id="tonebest" class="dim"></p></div>
+<div><h2 style="margin-bottom:10px">Your data</h2><p class="dim" style="margin-bottom:12px">Practice history lives in this browser only. Safari can clear it if you stay away for a week, so save a copy now and then.</p><div class="row"><button class="btn" id="backup">Save a backup</button><button class="btn" id="restore">Restore</button><button class="btn" id="about">Credits</button></div></div></div></div>
+</section>
+
+<section class="view" id="v-songs">
+<style>
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:0 36px}.song{border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:15px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-content:start}.song b{font-size:19px;line-height:1.25}.song small{color:var(--dim);font-size:15px;grid-column:1/-1}.song em{font-style:normal;font-size:14px;color:var(--brassink);font-weight:600}
+</style>
+<div class="band"><h1>Songs</h1><p style="margin:10px 0 16px">Public-domain tunes written out for alto, each with its own backing band. Bring your own music as MusicXML, which MuseScore exports for free.</p><button class="btn go" id="import">Import a score</button></div>
+<div class="pad" id="lib"></div></section>
+
+<section class="view" id="v-player">
+<style>
+#v-player.on{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+.ptop{display:flex;gap:12px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;border-bottom:1px solid var(--line)}.ptop h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptop p{font-size:15px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptop>div:nth-child(2){flex:1}
+.pmid{display:grid;grid-template-columns:minmax(0,1fr) 132px;min-height:0}.pmid.nof{grid-template-columns:minmax(0,1fr)}.pmid.nof #fpane{display:none}
+#score{overflow-y:auto;padding:12px 14px 40px;position:relative;-webkit-overflow-scrolling:touch}#fpane{background:var(--soft);display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px;overflow:hidden;text-align:center}#fpane b{font:700 32px/1 Futura,"Avenir Next",sans-serif}#fnow svg{height:min(36vh,270px)}#fnext{opacity:.6}#fnext svg{height:min(19vh,140px)}#fpane small{font-size:14px;color:var(--dim)}
+.line{display:block;fill:var(--ink);margin-bottom:8px;overflow:hidden}.sl,.ll,.st{stroke:var(--ink);fill:none;stroke-width:.12}.sl{stroke-width:.09;opacity:.55}.st{stroke-width:.13}.line text{font-family:"Avenir Next",Avenir,"Segoe UI",sans-serif}.ch{font-size:1.65px;font-weight:700;fill:var(--brassink)}.bn{font-size:1.05px;fill:var(--dim)}.nm{font-size:1.25px;text-anchor:middle;fill:var(--dim)}.tp{font-size:1.2px;text-anchor:middle;font-style:italic}.ts text{font:700 2.75px/1 Georgia,"Times New Roman",serif;text-anchor:middle}
+.bar{fill:transparent}.bar.lp{fill:var(--brass);opacity:.2}.ph{fill:var(--brass)}.n.now{fill:var(--brassink);--ink:var(--brassink)}.n.ok{fill:var(--ok);--ink:var(--ok)}.n.miss{fill:var(--no);--ink:var(--no)}.n{cursor:pointer}
+.tport{border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--bg)}#play{width:112px}
+#more{padding:14px 18px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 26px;max-height:46vh;overflow:auto;background:var(--soft)}#more .row{align-content:start}#more label.v{display:grid;grid-template-columns:78px 1fr;align-items:center}
+.sax{display:block}.sax .rod{stroke:var(--dim);stroke-width:3;fill:none;opacity:.35}.sax .k{fill:var(--bg);stroke:var(--dim);stroke-width:2}.sax .k.on{fill:var(--brass);stroke:var(--ink)}
+#res{border-top:4px solid var(--brass);padding:16px 18px;background:var(--bg);display:grid;gap:10px}
+@media(max-width:640px){#v-player.on{height:calc(100dvh - 82px)}.pmid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}#fpane{flex-direction:row;justify-content:center;padding:6px}#fnow svg{height:96px}#fnext svg{height:70px}.tport{gap:7px;padding-inline:10px}.tport .btn{padding:0 13px}#play{width:84px}}
+</style>
+<div class="ptop"><button class="btn" id="pback">Back</button><div><h2 id="ptitle"></h2><p id="pby"></p></div><span id="heard" class="dim" aria-live="off"></span></div>
+<div class="pmid" id="pmid"><div id="score"></div><aside id="fpane"><b id="fname"></b><div id="fnow"></div><small>Next</small><div id="fnext"></div></aside></div>
+<div><div id="res" hidden></div><div id="more" hidden></div><div class="tport"><button class="btn go" id="play">Play</button><button class="btn" id="rew">Restart</button><span class="step"><button id="bdn" aria-label="Slower">−</button><b id="bpm"></b><button id="bup" aria-label="Faster">+</button></span><button class="btn" id="loop" aria-pressed="false">Loop</button><button class="btn" id="wait" aria-pressed="false">Wait for me</button><button class="btn" id="listen" aria-pressed="false">Check my notes</button><button class="btn" id="mbtn" aria-expanded="false">Options</button></div></div>
+</section>
+
+<section class="view" id="v-scales">
+<style>#keys{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:7px}#keys .btn{padding:0;border-radius:12px}@media(max-width:900px){#keys{grid-template-columns:repeat(6,minmax(0,1fr))}}#preview{overflow:hidden}.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.ex button{border:0;border-radius:14px;background:var(--soft);padding:16px;text-align:left}</style>
+<div class="band"><h1>Scales and exercises</h1><p style="margin-top:10px">Keys are named the way you read them on alto. The concert key is shown under the title.</p></div>
+<div class="pad"><div id="keys" role="group" aria-label="Key"></div><div class="row"><select id="stype" aria-label="Scale"></select><select id="spat" aria-label="Pattern"><option value="straight">Up and down</option><option value="thirds">In thirds</option><option value="four">Groups of four</option></select><select id="srhy" aria-label="Rhythm"><option value="2">Half notes</option><option value="1" selected>Quarter notes</option><option value="0.5">Eighth notes</option><option value="0.25">Sixteenth notes</option></select><select id="soct" aria-label="Range"><option value="1">One octave</option><option value="2">Two octaves</option></select><button class="btn go" id="sopen">Practise this</button></div>
+<div><h2 id="stitle"></h2><p class="dim" id="sby" style="margin-bottom:8px"></p><div id="preview"></div></div>
+<div><h2 style="margin-bottom:12px">Tone exercises</h2><div class="ex" id="exs"></div></div></div>
+</section>
+
+<section class="view" id="v-tuner">
+<style>
+#v-tuner .band{padding-bottom:0}.tn{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:18px}#tnote{font:700 clamp(84px,15vw,150px)/.95 Futura,"Avenir Next",sans-serif;min-height:1em}#tnote sub{font-size:.36em;vertical-align:baseline;margin-left:.1em;color:#b9c8f2}#tcents{font:700 34px/1.1 Futura,"Avenir Next",sans-serif;color:var(--brass);font-variant-numeric:tabular-nums}#ribbon{display:block;width:calc(100% + 2*clamp(18px,4vw,48px));margin:14px calc(-1*clamp(18px,4vw,48px)) 0;height:min(32vh,270px);background:var(--case2)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{font-weight:600;color:var(--dim);font-size:15px}#dkeys{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}#dkeys .btn{padding:0;border-radius:12px}
+</style>
+<div class="band"><div class="tn"><div><div id="tnote" aria-live="off">Tuner</div><p id="tconc">Your written note appears here, with concert pitch beside it.</p></div><div style="text-align:right"><div id="tcents"></div><p id="ttime" style="margin:6px 0 12px"></p><button class="btn go" id="tgo">Start listening</button></div></div><canvas id="ribbon"></canvas></div>
+<div class="pad two"><div><h2>Long-tone log</h2><p class="dim" style="margin:6px 0 10px">Hold any note for two seconds or more. Wobble is how far the pitch wanders, and under 5 cents is excellent.</p><table><thead><tr><th>Note</th><th>Held</th><th>Tuning</th><th>Wobble</th></tr></thead><tbody id="tlog"></tbody></table></div>
+<div style="display:grid;gap:14px;align-content:start"><h2>Drone</h2><p class="dim">Pick a written note, then tune until the beating stops. Use headphones if you want the tuner on too.</p><div id="dkeys" role="group" aria-label="Drone note"></div><div class="row"><button class="btn" id="dfifth" aria-pressed="true">Add the fifth</button><span class="step"><button id="adn" aria-label="Lower reference pitch">−</button><b id="a4" style="min-width:92px"></b><button id="aup" aria-label="Raise reference pitch">+</button></span></div></div></div>
+</section>
+
+<section class="view" id="v-metro">
+<style>#mbeats{display:flex;gap:14px;flex-wrap:wrap;margin:22px 0;min-height:84px;align-items:center}#mbeats i{width:62px;height:62px;border-radius:50%;border:4px solid var(--brass);background:radial-gradient(circle at 34% 28%,#fff 0 18%,#eaf0f6 42%,#d9dcec 66%,#eef0e6 100%);transition:transform .1s}#mbeats i.hit{background:var(--brass);border-color:#fff;transform:scale(1.18)}#mbpm{font:700 clamp(96px,17vw,170px)/.9 Futura,"Avenir Next",sans-serif;font-variant-numeric:tabular-nums}</style>
+<div class="band"><h1 class="dim" style="color:#d5def8;font-size:24px">Metronome</h1><div id="mbpm">80</div><div id="mbeats"></div><input type="range" id="mr" min="30" max="240" aria-label="Tempo"><div class="row" style="margin-top:12px;color:var(--ink)"><button class="btn go" id="mgo" style="width:112px">Start</button><button class="btn" id="mdn">− 1</button><button class="btn" id="mup">+ 1</button><button class="btn" id="tap">Tap tempo</button></div></div>
+<div class="pad"><div><h3 style="margin-bottom:10px">Beats in a bar</h3><div class="row" id="mb"></div></div><div><h3 style="margin-bottom:10px">Between the beats</h3><div class="row" id="ms"></div></div><div><h3 style="margin-bottom:6px">Silent bars</h3><p class="dim" style="margin-bottom:10px">The click drops out and you keep time alone. See if you land together.</p><div class="row" id="mg"></div></div></div>
+</section>
+
+<section class="view" id="v-finger">
+<style>.fg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,5vw,70px);align-items:center}#fbig svg{height:min(58vh,520px)}#fbig{background:var(--soft);border-radius:20px;padding:18px 30px}#frow{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:7px}#frow .btn{padding:0;border-radius:12px}#fstaff{max-width:300px}@media(max-width:640px){.fg{grid-template-columns:minmax(0,1fr)}#fbig{justify-self:center}}</style>
+<div class="band"><h1>Fingerings</h1><p style="margin-top:10px">Tap a written note. Brass keys are pressed.</p></div>
+<div class="pad"><div class="fg"><div id="fbig"></div><div style="display:grid;gap:14px"><h2 id="fbn" style="font-size:44px"></h2><div id="fstaff"></div><p id="fdesc"></p><div class="row"><button class="btn go" id="fplay">Hear it</button><button class="btn" id="falt">Show alternate</button></div></div></div><div id="frow"></div></div>
+</section></main></div>
+
+<style>
+#sess{position:fixed;left:104px;right:0;bottom:0;background:var(--case);color:#fff;padding:10px 18px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;z-index:6}#sess b.t{font:700 30px/1 Futura,"Avenir Next",sans-serif;font-variant-numeric:tabular-nums;color:var(--brass)}#sess p{font-size:15px;line-height:1.35;color:#d5def8}#sess .btn{color:var(--ink)}#sess .btn.go{color:#1b1400}
+body.ses main{padding-bottom:120px}body.ses #v-player.on{height:calc(100dvh - var(--sh,84px))}body.ses #v-player{margin-bottom:-120px}
+@media(max-width:640px){#sess{left:0;bottom:calc(80px + env(safe-area-inset-bottom));padding-bottom:10px;grid-template-columns:auto minmax(0,1fr)}#sess .row{grid-column:1/-1}body.ses main{padding-bottom:250px}body.ses #v-player.on{height:calc(100dvh - 82px - var(--sh,130px))}body.ses #v-player{margin-bottom:-250px}}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;z-index:20;max-width:min(92vw,560px);font-weight:600}
+dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:24px;max-width:min(92vw,540px)}dialog::backdrop{background:#0009}dialog>*+*{margin-top:14px}
+</style>
+<div id="sess" hidden><b class="t" id="sclock"></b><div><b id="sname"></b><p id="show"></p></div><div class="row"><button class="btn" id="spause">Pause</button><button class="btn go" id="snext">Next</button><button class="btn" id="send">End</button></div></div>
+<div id="toast" role="status" hidden></div><dialog id="dlg"></dialog><input type="file" id="file" hidden><audio id="take" hidden></audio>
