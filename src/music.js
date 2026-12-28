@@ -186,6 +186,7 @@ function band(s){
       const comp=[[0,1.5],[.5,2],[1.5,3],[0,2.5],[1,2.5],[1.5]][(g.bar*5+k)%6];comp.filter(t=>t<g.d).forEach((t,i)=>ch(g.t+t,i?.35:.8,.3));if(g.bar%4===3)add(g.t+g.d-.5,.2,'snare',38,.12);break;}
     case'jwaltz':add(g.t,1.9,'bass',B,.68);if(g.d>2)add(g.t+2,.9,'bass',n?nb+(nb>B?-1:1):fifth,.5);[[1.5,.35],[2.5,.3]].slice(g.bar%2).concat(g.bar%2?[[0,1.2]]:[]).forEach(([t,d])=>t<g.d&&ch(g.t+t,d,.3));
       for(let t=0;t<g.d-.01;t++){add(g.t+t,.5,'ride',51,t?.17:.23);if(t===1){add(g.t+t,.2,'foot',44,.3);add(g.t+t+.5,.4,'ride',51,.12);}}break;
+    case'six':{add(g.t,Math.min(1.5,g.d)*.95,'bass',B,.62);if(g.d>1.6)add(g.t+1.5,1.4,'bass',fifth,.5);const ar=[v[0],v[1],v[2]||v[0]+12,v[1]+12,v[2]||v[0]+12,v[1]];for(let t=0,i=0;t<g.d-.01;t+=.5,i++)add(g.t+t,.9,'piano',ar[i%6],i%3?.26:.38);v.forEach(m=>add(g.t,g.d,'strings',m,.15));break;}
     case'latin':[[0,B],[1.5,fifth],[2,fifth],[3.5,nb]].forEach(([t,m])=>t<g.d&&add(g.t+t,t%1?.45:1.3,'bass',m,.68));[0,1.5,2.5].forEach(t=>t<g.d&&ch(g.t+t,.4,.32));[0,1.5,3].forEach(t=>t<g.d&&add(g.t+t,.2,'rim',37,.3));for(let t=0;t<g.d-.01;t+=.5)add(g.t+t,.2,'hat',42,t%1?.12:.2);break;
     }});
   return out.sort((a,b)=>a.t-b.t);
@@ -258,5 +259,25 @@ function songFromXML(x,pi,already){ // already: the part is an alto part, even i
 }
 
 /* Jazz library: kept as compact text and turned into a score only when opened */
-const JZ=()=>JAZZ.map((j,i)=>({id:'jz-'+j[0].toLowerCase().replace(/[^a-z0-9]+/g,'-'),i,title:j[0],by:j[1]+', '+j[2],level:j[3],jazz:true,fam:!!j[11]}));
-function jazzSong(m){const j=JAZZ[m.i];return mk(m.id,m.title,m.by,m.level,j[4],j[5],j[6],j[7],j[8],'',j[9],j[10],{swing:j[8]==='swing'||j[8]==='jwaltz'||j[8]==='ballad',hold:true,jazz:true});}
+const JZ=()=>JAZZ.map((j,i)=>({id:'jz-'+j[0].toLowerCase().replace(/[^a-z0-9]+/g,'-'),i,title:j[0],by:j[1],level:j[2],jazz:true,fam:!!j[10],g:j[11].split(' '),sc:j[12]}));
+function jazzSong(m){const j=JAZZ[m.i];return mk(m.id,m.title,m.by,m.level,j[3],j[4],j[5],j[6],j[7],'',j[8],j[9],{swing:m.g[0]==='jazz'&&(j[7]==='swing'||j[7]==='jwaltz'||j[7]==='ballad'),hold:true,jazz:true});}
+
+/* Collections. "when" says which part of the year a collection is in season: [from month, day, to month, day] */
+const CO=[
+ ['xmas','Christmas','carols, winter and New Year','holiday holidays xmas winter carol carols new year',[11,24,1,2],'#8f1d24'],
+ ['jazz','Jazz standards','1910s to 1930','standard swing',null,'#23486a'],
+ ['blues','Blues','from Handy to Basin Street style','',null,'#1d3a5f'],
+ ['rag','Ragtime and Dixieland','hot tunes from the early days','dixie new orleans',null,'#7a3410'],
+ ['stage','Broadway and songbook','Gershwin, Porter, Berlin, Kern','musical show tin pan alley pop popular',null,'#4b2a57'],
+ ['love','Love songs','ballads for Valentine’s Day','romantic valentine valentines ballad wedding',[2,1,2,15],'#8a2342'],
+ ['classic','Classical','famous themes and melodies','orchestra opera',null,'#4a515c'],
+ ['gospel','Gospel and spirituals','hymns and spirituals','hymn church worship',null,'#5b4a1e'],
+ ['folk','Folk and Americana','campfire and porch songs','traditional country western americana old time',null,'#40574a'],
+ ['world','Around the world','Italy, Hawaii, France and beyond','international european',null,'#1f5a5c'],
+ ['latin','Latin and tango','habanera, tango, Cuban','spanish cuban mexican',null,'#8a3b12'],
+ ['irish','Irish','for St. Patrick’s Day','st patricks saint patrick ireland celtic',[3,1,3,18],'#1e6a3c'],
+ ['easter','Easter','hymns for Holy Week','spring hymn',[3,19,4,26],'#5d4b86'],
+ ['summer','Summer','ballparks, moonlight and sunshine','baseball beach',[7,6,8,31],'#a3560b'],
+ ['us','Patriotic','anthems and marches for July 4','america fourth july 4th independence memorial veterans march military',[6,20,7,5],'#2b3f7c'],
+ ['thanks','Thanksgiving','harvest and gratitude','fall autumn harvest',[11,1,11,30],'#7b4a16']];
+const OWN={ode:'classic',saints:'rag gospel jazz',grace:'gospel folk',ferry:'jazz love',auld:'xmas folk',minuet:'classic',sailor:'folk',green:'folk love',danny:'irish folk',blues:'blues jazz',canon:'classic love',elise:'classic',entertainer:'rag'};
