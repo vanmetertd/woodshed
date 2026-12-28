@@ -128,7 +128,7 @@ function exercise(kind){
     for(const m of[62,64,65,67,69,71])list.push({d:4,p:P(m)},{d:4,p:P(m+12)},{d:3,p:P(m)},{d:1,p:null});style='drone';}
   if(kind==='tongue'){title='Tongue and air';by='One stream of air. The tongue only touches the reed, it never stops the breath.';key=1;bpm=72;chord='G';style='folk';
     for(const m of[67,69,71,72,74])for(const[d,k]of[[1,4],[.5,8],[.25,16],[4,1]])for(let i=0;i<k;i++)list.push({d,p:P(m,1)});}
-  if(kind==='fifths'){title='Falling fifths';by='Match the colour of the low note to the high one.';style='drone';
+  if(kind==='fifths'){title='Falling fifths';by='Match the color of the low note to the high one.';style='drone';
     for(const m of[74,72,71,69,67,65])list.push({d:4,p:P(m)},{d:4,p:P(m-7)},{d:3,p:P(m)},{d:1,p:null});}
   const bars=barsFrom(list,4,4,chord);
   if(style==='drone')for(const b of bars){const n=b.notes.find(n=>n.p);b.chords=n?[{t:0,sym:nameOf(bars[bars.indexOf(b)-bars.indexOf(b)%3].notes[0].p).replace('♯','#').replace('♭','b')+'5'}]:[];}
